@@ -14,7 +14,7 @@ const int farLimitPin = 4;
 AccelStepper stepper(AccelStepper::DRIVER, stepPin, dirPin);
 
 const float motorSpeed = 1000.0;
-const float motorAcceleration = 10.0;
+const float motorAcceleration = 500.0;
 
 const long travelTarget = 1000000L;
 
@@ -234,9 +234,9 @@ void loop() {
 
   // 4. Run motor
   if (isMoving) {
-    // stepper.run();
-    stepper.setSpeed(900);
-    stepper.runSpeed();
+    stepper.run();
+    // stepper.setSpeed(900);
+    // stepper.runSpeed();
 
     if (stepper.distanceToGo() == 0) {
       isMoving = false;
