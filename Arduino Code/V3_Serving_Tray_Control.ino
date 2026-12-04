@@ -13,7 +13,7 @@ const int farLimitPin = 4;
 // ACCELSTEPPER CONFIGURATION
 AccelStepper stepper(AccelStepper::DRIVER, stepPin, dirPin);
 
-const float motorSpeed = 950.0;
+const float motorSpeed = 800.0;
 const float motorAcceleration = 475.0;
 
 const long travelTarget = 1000000L;
@@ -43,8 +43,6 @@ DebouncedInput closeInput;
 DebouncedInput farInput;
 
 bool lastButtonPressed = false;
-
-bool departureLimitReleased = false;
 
 // INPUT INITIALIZATION
 void initializeInput(DebouncedInput &input, int pin) {
@@ -76,7 +74,6 @@ void enableMotor() {
   delayMicroseconds(10);
   Serial.println("Motor energized.");
 }
-
 void disableMotor() {
   digitalWrite(enablePin, HIGH);
   Serial.println("Motor de-energized.");
@@ -98,64 +95,35 @@ void checkHoming(bool closePressed, bool farPressed) {
     Serial.println("WARNING: Both limit switches activated.");
   }
 }
-
+// START MOVEMENT
 void startMovement(bool closePressed, bool farPressed) {
-
   if (isMoving || currentPosition == POSITION_UNKNOWN) {
     return;
   }
-
-  long target;
-
   if (currentPosition == POSITION_CLOSE) {
-
     if (farPressed) {
-      Serial.println("ERROR: FAR switch active.");
+      Serial.println("ERROR: Far switch already activated.");
       return;
     }
-
     movingToFar = true;
-    target = travelTarget;
-
-  } else {
-
+  } else if (currentPosition == POSITION_FAR) {
     if (closePressed) {
-      Serial.println("ERROR: CLOSE switch active.");
+      Serial.println("ERROR: Close switch already activated.");
       return;
     }
-
     movingToFar = false;
-    target = -travelTarget;
   }
-
-  // Reset the movement reference
+  enableMotor();
   stepper.setCurrentPosition(0);
 
-  // Set the intended destination
-  stepper.moveTo(target);
-
-  // Confirm the commanded direction
-  Serial.print("Target: ");
-  Serial.println(target);
-
-  Serial.print("Direction: ");
-  Serial.println(movingToFar ? "FAR" : "CLOSE");
-
-  // Record the starting limit switch state
   if (movingToFar) {
-    departureLimitReleased = !closePressed;
+    stepper.moveTo(travelTarget);
+    Serial.println("Moving towards FAR...");
   } else {
-    departureLimitReleased = !farPressed;
+    stepper.moveTo(-travelTarget);
+    Serial.println("Moving towards CLOSE...");
   }
-
-  // Mark movement as active
   isMoving = true;
-
-  // Enable motor
-  enableMotor();
-
-  // Allow the driver to settle before stepping
-  delay(2);
 }
 
 // STOP AT LIMIT
@@ -208,30 +176,12 @@ void checkLimitSwitches(bool closePressed, bool farPressed) {
     return;
   }
   if (movingToFar) {
-    // Stop when destination is reached
     if (farPressed) {
       stopAtLimit(POSITION_FAR);
-      return;
-    }
-    // Wait until the starting switch is released
-    if (!closePressed) {
-      departureLimitReleased = true;
-    }
-    else if (departureLimitReleased) {
-      stopOnFault();
     }
   } else {
-    // Stop when destination is reached
     if (closePressed) {
       stopAtLimit(POSITION_CLOSE);
-      return;
-    }
-    // Wait until the starting switch is released
-    if (!farPressed) {
-      departureLimitReleased = true;
-    }
-    else if (departureLimitReleased) {
-      stopOnFault();
     }
   }
 }
@@ -254,7 +204,7 @@ void setup() {
 
   stepper.setMaxSpeed(motorSpeed);
   stepper.setAcceleration(motorAcceleration);
-  stepper.setMinPulseWidth(10);
+  stepper.setMinPulseWidth(600);
 
   initializeInput(buttonInput, bigButtonPin);
   initializeInput(closeInput, closeLimitPin);
@@ -271,27 +221,24 @@ void setup() {
 
 // MAIN LOOP
 void loop() {
-  bool closePressed = readDebounced(closeInput, limitDebounceTime);
-  bool farPressed = readDebounced(farInput, limitDebounceTime);
+  bool closePressed = (digitalRead(closeLimitPin) == LOW);
+  bool farPressed = (digitalRead(farLimitPin) == LOW);
 
   checkHoming(closePressed, farPressed);
   checkButton(closePressed, farPressed);
+
   checkLimitSwitches(closePressed, farPressed);
-
   if (isMoving) {
-
     stepper.run();
-    //stepper.setSpeed(950);
-    //stepper.runSpeed();
 
     if (stepper.distanceToGo() == 0) {
-
       isMoving = false;
       currentPosition = POSITION_UNKNOWN;
 
       disableMotor();
 
-      Serial.println("Target reached without limit switch.");
+      Serial.println("WARNING: Target reached without limit switch.");
+      Serial.println("Please manually re-zero the tray.");
     }
   }
 }
