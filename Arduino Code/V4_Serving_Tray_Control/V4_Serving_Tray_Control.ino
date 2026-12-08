@@ -2,13 +2,13 @@
 #include <AccelStepper.h>
 
 const int stepPin = 9;
-const int dirPin = 8;
+const int directionPin = 8;
 const int disablePin = 5;
 const int bigButtonPin = 2;
 const int closeLimitPin = 4;
 const int farLimitPin = 3;
 
-AccelStepper stepper(AccelStepper::DRIVER, stepPin, dirPin);
+AccelStepper stepper(AccelStepper::DRIVER, stepPin, directionPin);
 const float motorSpeed = 800.0;
 const float motorAcceleration = 600.0;
 const float minPulseWidth = 200;
@@ -45,7 +45,7 @@ void stopOnFault() {
 void setup() {
   Serial.begin(9600);
   pinMode(stepPin, OUTPUT);
-  pinMode(dirPin, OUTPUT);
+  pinMode(directionPin, OUTPUT);
   pinMode(disablePin, OUTPUT);
   pinMode(bigButtonPin, INPUT_PULLUP);
   pinMode(closeLimitPin, INPUT_PULLUP);
@@ -63,8 +63,8 @@ void loop() {
   bool closePressed = (digitalRead(closeLimitPin) == LOW);
   bool farPressed = (digitalRead(farLimitPin) == LOW);
   bool bigButtonPressed = (digitalRead(bigButtonPin) == LOW);
-
-  if (currentPosition == POSITION_UNKNOWN){   // Check Zeroing
+  // Check Zeroing
+  if (currentPosition == POSITION_UNKNOWN){
     if (closePressed && !farPressed) {
       currentPosition = POSITION_CLOSE;
       Serial.println("Tray zeroed at CLOSE");
@@ -73,7 +73,8 @@ void loop() {
       Serial.println("Tray zeroed at FAR");
     }
   }
-  if (bigButtonPressed && !isMoving) {  // Check Big Button and Start Movement
+  // Check Big Button and Start Movement
+  if (bigButtonPressed && !isMoving) {
     stepper.setCurrentPosition(0);
     if (currentPosition == POSITION_CLOSE) {
       stepper.moveTo(travelTarget);
@@ -92,7 +93,8 @@ void loop() {
     stopAtLimit(POSITION_CLOSE);
   }
   if (isMoving) {
-    stepper.run();   // Move the motor one step and check if there is overtravel
+    // Move the motor one step and check if there is overtravel
+    stepper.run();
     if (stepper.distanceToGo() == 0) {
       stopOnFault();
     }
